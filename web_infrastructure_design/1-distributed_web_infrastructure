@@ -1,0 +1,34 @@
+# 1. Infrastructure web distribuée (3 serveurs)
+
+![Diagram – Distributed web infrastructure](./diagrams/1.png)
+
+## Ajouts
+- **1 load balancer** : **HAProxy**.  
+- **2 serveurs** (chacun contient) : **Nginx**, **serveur d’application**, **code**, **MySQL**.  
+- Organisation DB recommandée : **Primaire ↔ Réplica** entre les deux MySQL.
+
+## Pourquoi chaque ajout
+- **HAProxy** : répartit la charge → disponibilité et **scalabilité horizontale**.  
+- **Deux serveurs web/app** : **redondance** (si l’un tombe, l’autre sert) et capacité.  
+- **MySQL Primaire–Réplica** : résilience des données, possibilité de déporter des **lectures**.
+
+## Algorithme de répartition (LB)
+- **Round-robin** : chaque nouvelle requête va au backend suivant, en boucle ; simple et efficace si les nœuds sont homogènes.
+
+## Active-Active vs Active-Passive
+- **Active-Active (web/app)** : plusieurs nœuds **servent en même temps**.  
+- **Active-Passive** : un nœud **de secours** prend le relais uniquement en cas de panne (souvent pour un LB avec VIP/VRRP ou pour la DB avec failover).
+
+## Fonctionnement MySQL Primaire–Réplica
+- L’application **écrit** sur le **Primaire**.  
+- Le **Réplica** applique les changements (binlog) pour rester à jour.  
+- Les **lectures** (SELECT) peuvent cibler le Réplica pour soulager le Primaire.
+
+## Différences côté application
+- **Primaire** : accepte **writes** et **reads**.  
+- **Réplica** : **read-only** (pas d’écritures).
+
+## Problèmes
+- **SPOF restants** : un seul **LB** ; un seul **Primaire** pour les écritures.  
+- **Sécurité** : pas de **firewall**, pas de **HTTPS** imposé.  
+- **Supervision** : **aucun monitoring** (pannes/saturation non détectées).
